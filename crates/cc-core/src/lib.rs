@@ -20,6 +20,7 @@ pub mod tools;
 pub mod transfer;
 pub mod unifi;
 pub mod voice;
+pub mod websearch;
 pub mod whisper;
 
 use serde::Serialize;

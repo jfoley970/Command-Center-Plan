@@ -285,6 +285,7 @@ Leave any of them out and the page says that reading is missing; everything else
 | `CC_SECRET_KEY_FILE` | unset | 32-byte key (hex, base64 or raw). systemd `LoadCredential=cc-secret-key` also works. |
 | `CC_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama for the Local AI provider. Compose sets `http://ollama:11434`. |
 | `CC_WHISPER_URL` | `http://127.0.0.1:9000` | Whisper for push-to-talk. Compose sets `http://whisper:9000`. |
+| `CC_SEARXNG_URL` | `http://127.0.0.1:8080` | SearXNG for Local AI's `web_search` tool. Compose sets `http://searxng:8080` (the service in ~/open-webui, which joins this project's network). |
 | `CC_HOST_PROC` | `/proc` | The host's /proc, for the Neural Map. Compose mounts it at `/host/proc`. |
 | `CC_HOST_NAME_FILE` | `/etc/hostname` | The host's name for the Neural Map. Compose mounts it at `/host/hostname`. |
 | `CC_DOCKER_URL` | unset | Read-only Docker socket proxy for container stats. Compose sets `http://docker-proxy:2375`. |
