@@ -67,7 +67,7 @@ services:
       # Chat memory needs a bigger context window (8k, set per request by
       # cc-server; CC_OLLAMA_NUM_CTX changes it). An 8-bit KV cache keeps that
       # in about the same GPU memory as Ollama's smaller default, so qwen3:8b
-      # still fits beside Whisper on an 8 GB card. Needs flash attention.
+      # still fits on an 8 GB card, even beside Whisper. Needs flash attention.
       OLLAMA_FLASH_ATTENTION: "1"
       OLLAMA_KV_CACHE_TYPE: q8_0
       OLLAMA_CONTEXT_LENGTH: 8192
@@ -76,11 +76,12 @@ services:
     expose:
       - "11434"
 
-  # Speech to text for the dashboard's mic button. Starts with Ollama
-  # (COMPOSE_PROFILES=llm) and, like it, is reached only by cc-server.
+  # Speech to text for the dashboard's mic button. Off by default (Pocket
+  # brings its own transcripts); turn on with COMPOSE_PROFILES=llm,voice.
+  # Like Ollama, it is reached only by cc-server.
   whisper:
     image: onerahmet/openai-whisper-asr-webservice:v1.10.0-gpu
-    profiles: ["llm"]
+    profiles: ["voice"]
     restart: unless-stopped
     environment:
       ASR_ENGINE: faster_whisper
