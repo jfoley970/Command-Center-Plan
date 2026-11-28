@@ -241,12 +241,13 @@ as Ollama's smaller default, beside Whisper on an 8 GB card. Check with
 
 The mic button in the Agents widget records in the browser and sends the audio
 to Whisper ([openai-whisper-asr-webservice](https://github.com/ahmetoner/whisper-asr-webservice),
-faster-whisper engine), which runs next to Ollama: same `llm` profile, same GPU
-override, not published, reached only by cc-server. Recordings are written
-down on the server and never stored.
+faster-whisper engine), which runs next to Ollama on the same GPU override,
+not published, reached only by cc-server. Recordings are written down on the
+server and never stored. It is optional and off by default: Pocket voice
+commands use Pocket's own transcripts and don't need it.
 
-1. `docker compose pull whisper && docker compose up -d` (with
-   `COMPOSE_PROFILES=llm`). The first start downloads the `small` model, about
+1. Add `voice` to the profiles (`COMPOSE_PROFILES=llm,voice`), then
+   `docker compose pull whisper && docker compose up -d`. The first start downloads the `small` model, about
    500 MB, into the `whisper` volume.
 2. `docker compose logs -f whisper` until it says the server is up, then
    *Settings > Connections > Voice* turns green.
