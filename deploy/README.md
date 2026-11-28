@@ -264,6 +264,22 @@ No DNS record is needed.
    and install it (Keychain on Mac, "Trusted Root Certification Authorities"
    on Windows, a profile on iPhone).
 
+### Command Center's tools in Open WebUI
+
+Open WebUI can use the same tools Cortana has (todos, reminders, projects,
+Pomodoro, Atera, UniFi, Pocket, mail) through Command Center's MCP endpoint.
+Look and undoable changes run right away; deletes, mail and Atera changes wait
+for your Approve tap in Command Center, as they do for Cortana. Asking the
+other AIs and Cursor work aren't offered there.
+
+1. `.env`: `CC_MCP_TOKEN=` followed by the output of `openssl rand -hex 32`,
+   then `docker compose up -d`.
+2. Open WebUI, *Admin Settings > External Tools*: add a server of type
+   **MCP (Streamable HTTP)**, URL `http://caddy:8485/mcp`, auth **Bearer**
+   with the same token.
+3. In a chat, turn the Command Center tools on from the tools menu. Models
+   need tool support (qwen3 has it); native function calling works best.
+
 Open WebUI signs you in from the `X-Authentik-Email` header Caddy passes on,
 so there's no second password. Cloud model keys are off
 (`ENABLE_OPENAI_API=false`); add them later in its admin settings if wanted.

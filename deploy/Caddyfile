@@ -104,6 +104,22 @@ https://{$AI_ADDRESS}:8443 {
 	}
 }
 
+# Command Center's tools for Open WebUI, over MCP. Plain HTTP on 8485 inside
+# the compose networks only (the port is not published), so Open WebUI, which
+# can't reach cc-server itself, gets this one path. cc-server checks
+# CC_MCP_TOKEN on every call; sign-in headers are dropped so they can't stand
+# in for it.
+http://:8485 {
+	handle /mcp {
+		reverse_proxy cc-server:8484 {
+			header_up -X-Authentik-Username
+			header_up -X-Authentik-Groups
+			header_up -X-Authentik-Email
+		}
+	}
+	respond 404
+}
+
 {$CC_AUTH_HOST} {
 	import hardening
 

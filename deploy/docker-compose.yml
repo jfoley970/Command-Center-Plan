@@ -50,6 +50,9 @@ services:
       CC_OLLAMA_URL: http://ollama:11434
       # Push-to-talk. Harmless when Whisper isn't running: the Voice card says so.
       CC_WHISPER_URL: http://whisper:9000
+      # Command Center's tools over MCP for Open WebUI (README, "Open WebUI").
+      # Off while empty. Reached only through Caddy's internal port 8485.
+      CC_MCP_TOKEN: ${CC_MCP_TOKEN:-}
       TZ: ${TZ}
     secrets:
       - cc-secret-key
