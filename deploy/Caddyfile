@@ -6,6 +6,8 @@
 #                      needs a signed-in Authentik session with MFA. The one
 #                      exception is /hooks/pocket, which Pocket's servers call
 #                      and cc-server checks by HMAC signature instead.
+#   {$CC_AI_HOST}      Open WebUI (compose profile "webui"), same sign-in as
+#                      the app. Defaults to ai.localhost when unset.
 #   {$CC_AUTH_HOST}    Authentik's sign-in pages. Its admin interface is only
 #                      served to ADMIN_RANGES (the WireGuard subnet).
 #
@@ -70,6 +72,27 @@
 			copy_headers X-Authentik-Username X-Authentik-Groups X-Authentik-Email
 		}
 		reverse_proxy cc-server:8484
+	}
+}
+
+{$CC_AI_HOST:ai.localhost} {
+	import hardening
+
+	handle /outpost.goauthentik.io/* {
+		reverse_proxy {$AUTH_OUTPOST}
+	}
+
+	# Every path needs a signed-in Authentik session. Open WebUI takes the user
+	# from X-Authentik-Email; copy_headers drops any copy a client sends.
+	handle {
+		forward_auth {$AUTH_OUTPOST} {
+			uri /outpost.goauthentik.io/auth/caddy
+			copy_headers X-Authentik-Username X-Authentik-Groups X-Authentik-Email
+		}
+		request_body {
+			max_size 64MB
+		}
+		reverse_proxy open-webui:8080
 	}
 }
 

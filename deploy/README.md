@@ -237,6 +237,29 @@ flash attention and an 8-bit KV cache so that fits in about the same GPU memory
 as Ollama's smaller default, beside Whisper on an 8 GB card. Check with
 `nvidia-smi` after the first chat.
 
+## Open WebUI (chat outside Command Center)
+
+[Open WebUI](https://github.com/open-webui/open-webui) is a ChatGPT-style app
+on the same Ollama, for chatting with the local models from any browser or
+your phone (it installs as an app). It sits behind the same Authentik sign-in
+as Command Center, on its own name, and keeps its own chat history in the
+`open-webui` volume. It never sees Command Center's data.
+
+1. DNS: an A record for the new name (for example `ai.example.com`) to the
+   same public address as the app, and the same name in local DNS to the
+   server's LAN address.
+2. Authentik (admin): add a **Proxy provider** in *Forward auth (single
+   application)* mode with external host `https://ai.example.com`, an
+   application for it, and add it to the outpost Caddy already uses.
+3. `.env`: `CC_AI_HOST=ai.example.com` and add `webui` to
+   `COMPOSE_PROFILES` (`llm,webui`).
+4. `docker compose up -d`. Caddy gets the certificate, Open WebUI starts
+   (the image is a few GB), and the first person to sign in becomes its admin.
+
+Open WebUI signs you in from the `X-Authentik-Email` header Caddy passes on,
+so there's no second password. Cloud model keys are off
+(`ENABLE_OPENAI_API=false`); add them later in its admin settings if wanted.
+
 ## Voice (Whisper)
 
 The mic button in the Agents widget records in the browser and sends the audio
