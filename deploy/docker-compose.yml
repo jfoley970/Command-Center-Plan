@@ -19,15 +19,23 @@ services:
       - "${PUBLIC_ADDRESS:?set PUBLIC_ADDRESS in .env}:443:443"
       - "${PUBLIC_ADDRESS}:80:80"
       - "${WG_ADDRESS:?set WG_ADDRESS in .env}:443:443"
+      # Open WebUI, LAN only: the edge forwards only 80 and 443 here.
+      - "${PUBLIC_ADDRESS}:8443:8443"
     environment:
       CC_PUBLIC_HOST: ${CC_PUBLIC_HOST:?set CC_PUBLIC_HOST in .env}
       CC_AUTH_HOST: ${CC_AUTH_HOST:?set CC_AUTH_HOST in .env}
       AUTH_OUTPOST: ${AUTH_OUTPOST:?set AUTH_OUTPOST in .env}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
       ADMIN_RANGES: ${ADMIN_RANGES:?set ADMIN_RANGES in .env}
+      # Open WebUI (profile "webui") is served at https://PUBLIC_ADDRESS:8443,
+      # with a certificate from Caddy's own CA, not Let's Encrypt.
+      AI_ADDRESS: ${PUBLIC_ADDRESS}
+      # Who may open it. Default: private addresses (LAN and VPN).
+      AI_ALLOW_RANGES: ${AI_ALLOW_RANGES:-private_ranges}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
+    networks: [default, webui]
     depends_on:
       - cc-server
 
@@ -73,6 +81,7 @@ services:
       OLLAMA_CONTEXT_LENGTH: 8192
     volumes:
       - ollama:/root/.ollama
+    networks: [default, webui]
     expose:
       - "11434"
 
@@ -95,6 +104,42 @@ services:
     expose:
       - "9000"
 
+  # Open WebUI: a ChatGPT-style chat app on the same Ollama, for use outside
+  # Command Center (desktop and phone). Turn on with "webui" in
+  # COMPOSE_PROFILES. Never published: Caddy serves it on port 8443 behind
+  # the same Authentik sign-in, and Open WebUI trusts the signed-in user that
+  # Authentik reports, so there is no second password.
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:v0.12.2
+    profiles: ["webui"]
+    restart: unless-stopped
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      WEBUI_URL: https://${PUBLIC_ADDRESS}:8443
+      # Sign-in comes from Authentik through Caddy (forward_auth copies these
+      # headers and drops any a client sends itself).
+      WEBUI_AUTH_TRUSTED_EMAIL_HEADER: X-Authentik-Email
+      WEBUI_AUTH_TRUSTED_NAME_HEADER: X-Authentik-Username
+      ENABLE_SIGNUP: "false"
+      # Local models only for now; cloud keys can be added later in its admin settings.
+      ENABLE_OPENAI_API: "false"
+      # Don't phone home.
+      ANONYMIZED_TELEMETRY: "false"
+      DO_NOT_TRACK: "true"
+      SCARF_NO_ANALYTICS: "true"
+    volumes:
+      - open-webui:/app/backend/data
+    # Its own network with only Caddy and Ollama: cc-server trusts the sign-in
+    # header from anything on the default network, so Open WebUI (which can run
+    # admin-written Python tools) must not be able to reach it.
+    networks: [webui]
+    expose:
+      - "8080"
+
+networks:
+  default:
+  webui:
+
 secrets:
   cc-secret-key:
     file: ./secrets/cc-secret-key
@@ -104,3 +149,4 @@ volumes:
   cc-data:
   ollama:
   whisper:
+  open-webui:

@@ -237,6 +237,37 @@ flash attention and an 8-bit KV cache so that fits in about the same GPU memory
 as Ollama's smaller default, beside Whisper on an 8 GB card. Check with
 `nvidia-smi` after the first chat.
 
+## Open WebUI (chat outside Command Center)
+
+[Open WebUI](https://github.com/open-webui/open-webui) is a ChatGPT-style app
+on the same Ollama, for chatting with the local models from any browser or
+your phone (it installs as an app). It sits behind the same Authentik sign-in
+as Command Center, at `https://<server LAN address>:8443`, and keeps its own chat history in the
+`open-webui` volume. It never sees Command Center's data.
+
+It is LAN only: it's reached by IP on port 8443 (`PUBLIC_ADDRESS`), which the
+edge doesn't forward, Caddy answers only private (LAN and VPN) addresses
+there, and its certificate comes from Caddy's own CA instead of Let's Encrypt.
+No DNS record is needed.
+
+1. Authentik (admin): add a **Proxy provider** in *Forward auth (single
+   application)* mode with external host `https://<PUBLIC_ADDRESS>:8443`
+   (for example `https://192.168.10.20:8443`), an application for it, and add
+   it to the outpost Caddy already uses.
+2. `.env`: add `webui` to `COMPOSE_PROFILES` (`llm,webui`). Optionally narrow
+   `AI_ALLOW_RANGES` to your home VLANs and VPN subnet.
+3. `docker compose up -d`. Open WebUI starts (the image is a few GB), and the
+   first person to sign in becomes its admin.
+4. Trust Caddy's local CA on each device you use, or browsers warn and the
+   phone app won't install: copy the root out with
+   `docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt`
+   and install it (Keychain on Mac, "Trusted Root Certification Authorities"
+   on Windows, a profile on iPhone).
+
+Open WebUI signs you in from the `X-Authentik-Email` header Caddy passes on,
+so there's no second password. Cloud model keys are off
+(`ENABLE_OPENAI_API=false`); add them later in its admin settings if wanted.
+
 ## Voice (Whisper)
 
 The mic button in the Agents widget records in the browser and sends the audio

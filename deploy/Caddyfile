@@ -6,6 +6,10 @@
 #                      needs a signed-in Authentik session with MFA. The one
 #                      exception is /hooks/pocket, which Pocket's servers call
 #                      and cc-server checks by HMAC signature instead.
+#   https://{$AI_ADDRESS}:8443
+#                      Open WebUI (compose profile "webui") by IP and port,
+#                      same sign-in as the app, LAN and VPN only, local CA
+#                      certificate. The edge doesn't forward 8443.
 #   {$CC_AUTH_HOST}    Authentik's sign-in pages. Its admin interface is only
 #                      served to ADMIN_RANGES (the WireGuard subnet).
 #
@@ -70,6 +74,33 @@
 			copy_headers X-Authentik-Username X-Authentik-Groups X-Authentik-Email
 		}
 		reverse_proxy cc-server:8484
+	}
+}
+
+https://{$AI_ADDRESS}:8443 {
+	import hardening
+	# LAN only: served by IP, so the certificate comes from Caddy's own CA
+	# (install its root on your devices, README), and anyone not on a private
+	# address (LAN, VPN) gets a 404.
+	tls internal
+	@outside not remote_ip {$AI_ALLOW_RANGES:private_ranges}
+	respond @outside 404
+
+	handle /outpost.goauthentik.io/* {
+		reverse_proxy {$AUTH_OUTPOST}
+	}
+
+	# Every path needs a signed-in Authentik session. Open WebUI takes the user
+	# from X-Authentik-Email; copy_headers drops any copy a client sends.
+	handle {
+		forward_auth {$AUTH_OUTPOST} {
+			uri /outpost.goauthentik.io/auth/caddy
+			copy_headers X-Authentik-Username X-Authentik-Groups X-Authentik-Email
+		}
+		request_body {
+			max_size 64MB
+		}
+		reverse_proxy open-webui:8080
 	}
 }
 
