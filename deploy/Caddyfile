@@ -6,9 +6,10 @@
 #                      needs a signed-in Authentik session with MFA. The one
 #                      exception is /hooks/pocket, which Pocket's servers call
 #                      and cc-server checks by HMAC signature instead.
-#   {$CC_AI_HOST}      Open WebUI (compose profile "webui"), same sign-in as
-#                      the app, LAN and VPN only, local CA certificate.
-#                      Defaults to ai.localhost when unset.
+#   https://{$AI_ADDRESS}:8443
+#                      Open WebUI (compose profile "webui") by IP and port,
+#                      same sign-in as the app, LAN and VPN only, local CA
+#                      certificate. The edge doesn't forward 8443.
 #   {$CC_AUTH_HOST}    Authentik's sign-in pages. Its admin interface is only
 #                      served to ADMIN_RANGES (the WireGuard subnet).
 #
@@ -76,11 +77,11 @@
 	}
 }
 
-{$CC_AI_HOST:ai.localhost} {
+https://{$AI_ADDRESS}:8443 {
 	import hardening
-	# LAN only: no public DNS name, so the certificate comes from Caddy's own
-	# CA (install its root on your devices, README), and anyone not on a
-	# private address (LAN, VPN) gets a 404 even if they send this name.
+	# LAN only: served by IP, so the certificate comes from Caddy's own CA
+	# (install its root on your devices, README), and anyone not on a private
+	# address (LAN, VPN) gets a 404.
 	tls internal
 	@outside not remote_ip {$AI_ALLOW_RANGES:private_ranges}
 	respond @outside 404

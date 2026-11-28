@@ -19,15 +19,17 @@ services:
       - "${PUBLIC_ADDRESS:?set PUBLIC_ADDRESS in .env}:443:443"
       - "${PUBLIC_ADDRESS}:80:80"
       - "${WG_ADDRESS:?set WG_ADDRESS in .env}:443:443"
+      # Open WebUI, LAN only: the edge forwards only 80 and 443 here.
+      - "${PUBLIC_ADDRESS}:8443:8443"
     environment:
       CC_PUBLIC_HOST: ${CC_PUBLIC_HOST:?set CC_PUBLIC_HOST in .env}
       CC_AUTH_HOST: ${CC_AUTH_HOST:?set CC_AUTH_HOST in .env}
       AUTH_OUTPOST: ${AUTH_OUTPOST:?set AUTH_OUTPOST in .env}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
       ADMIN_RANGES: ${ADMIN_RANGES:?set ADMIN_RANGES in .env}
-      # Open WebUI's name (profile "webui"), LAN only. Unset, it answers only on
-      # ai.localhost. Its certificate comes from Caddy's own CA, not Let's Encrypt.
-      CC_AI_HOST: ${CC_AI_HOST:-ai.localhost}
+      # Open WebUI (profile "webui") is served at https://PUBLIC_ADDRESS:8443,
+      # with a certificate from Caddy's own CA, not Let's Encrypt.
+      AI_ADDRESS: ${PUBLIC_ADDRESS}
       # Who may open it. Default: private addresses (LAN and VPN).
       AI_ALLOW_RANGES: ${AI_ALLOW_RANGES:-private_ranges}
     volumes:
@@ -104,7 +106,7 @@ services:
 
   # Open WebUI: a ChatGPT-style chat app on the same Ollama, for use outside
   # Command Center (desktop and phone). Turn on with "webui" in
-  # COMPOSE_PROFILES. Never published: Caddy serves it on CC_AI_HOST behind
+  # COMPOSE_PROFILES. Never published: Caddy serves it on port 8443 behind
   # the same Authentik sign-in, and Open WebUI trusts the signed-in user that
   # Authentik reports, so there is no second password.
   open-webui:
@@ -113,7 +115,7 @@ services:
     restart: unless-stopped
     environment:
       OLLAMA_BASE_URL: http://ollama:11434
-      WEBUI_URL: https://${CC_AI_HOST:-ai.localhost}
+      WEBUI_URL: https://${PUBLIC_ADDRESS}:8443
       # Sign-in comes from Authentik through Caddy (forward_auth copies these
       # headers and drops any a client sends itself).
       WEBUI_AUTH_TRUSTED_EMAIL_HEADER: X-Authentik-Email
