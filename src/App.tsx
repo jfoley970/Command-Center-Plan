@@ -10,6 +10,7 @@ import Projects from "./pages/Projects";
 import Todos from "./pages/Todos";
 import Reminders from "./pages/Reminders";
 import Agents from "./pages/Agents";
+import NeuralMap from "./pages/NeuralMap";
 import Settings from "./pages/Settings";
 import ReminderAlerts from "./ReminderAlerts";
 import TopBar from "./TopBar";
@@ -21,7 +22,7 @@ import "@fontsource/titillium-web/latin-400.css";
 import "@fontsource/titillium-web/latin-600.css";
 import "./styles.css";
 
-export type Page = "dashboard" | "inbox" | "projects" | "todos" | "reminders" | "agents" | "settings";
+export type Page = "dashboard" | "inbox" | "projects" | "todos" | "reminders" | "agents" | "neural" | "settings";
 
 const icon = (d: ReactNode) => (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -36,6 +37,7 @@ const NAV: { id: Page; label: string; icon: ReactNode }[] = [
   { id: "todos", label: "Todos", icon: icon(<><path d="M9 6h11M9 12h11M9 18h11" /><path d="m3.5 6 1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17" /></>) },
   { id: "reminders", label: "Reminders", icon: icon(<><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></>) },
   { id: "agents", label: "Agents", icon: icon(<><rect x="4" y="7" width="16" height="12" rx="3" /><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6" /></>) },
+  { id: "neural", label: "Neural Map", icon: icon(<><circle cx="12" cy="12" r="2.5" /><circle cx="4.5" cy="6" r="1.8" /><circle cx="19.5" cy="6" r="1.8" /><circle cx="4.5" cy="18" r="1.8" /><circle cx="19.5" cy="18" r="1.8" /><path d="M6.1 7l3.8 3.4M17.9 7l-3.8 3.4M6.1 17l3.8-3.4M17.9 17l-3.8-3.4M6.3 6h11.4" /></>) },
   { id: "settings", label: "Settings", icon: icon(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>) },
 ];
 
@@ -120,6 +122,7 @@ function Shell() {
         {page === "todos" && <Todos />}
         {page === "reminders" && <Reminders />}
         {page === "agents" && <Agents selectedId={agentId} onSelect={setAgentId} />}
+        {page === "neural" && <NeuralMap />}
         {page === "settings" && <Settings go={setPage} />}
       </main>
 

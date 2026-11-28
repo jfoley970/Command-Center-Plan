@@ -53,6 +53,7 @@ pub async fn transcribe(audio: Vec<u8>, mime: &str, hint: &str) -> Result<String
         .mime_str(if mime.is_empty() { "application/octet-stream" } else { mime })
         .map_err(|e| e.to_string())?;
     let form = reqwest::multipart::Form::new().part("audio_file", part);
+    let started = std::time::Instant::now();
     let resp = reqwest::Client::new()
         .post(format!("{}/asr", url()))
         .query(&[("output", "json"), ("encode", "true"), ("task", "transcribe"), ("language", "en"), ("vad_filter", "true"), ("initial_prompt", hint)])
@@ -68,6 +69,7 @@ pub async fn transcribe(audio: Vec<u8>, mime: &str, hint: &str) -> Result<String
         return Err(format!("Whisper couldn't read the recording ({code}): {}", body.chars().take(200).collect::<String>()));
     }
     let v: Value = resp.json().await.map_err(|e| format!("Unexpected answer from Whisper: {e}"))?;
+    crate::neural::flow(&["mic", "whisper", "app"], "stt", format!("Heard in {:.2} s", started.elapsed().as_secs_f64()));
     Ok(text_of(&v))
 }
 

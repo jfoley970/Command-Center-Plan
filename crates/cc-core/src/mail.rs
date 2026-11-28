@@ -1043,6 +1043,7 @@ async fn sync_once(core: &Core, account_id: i64, force: bool) -> Result<usize, S
             return Err(format!("{err} (next try in {} s)", wait.as_secs()));
         }
     };
+    crate::neural::flow(&["app", "mail"], "poll", format!("Mail synced · {added} new"));
     with_inbox(account_id, |s| {
         s.backoff.succeed();
         if flagged.is_some() {

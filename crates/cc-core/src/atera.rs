@@ -252,12 +252,14 @@ pub async fn refresh(core: &Core) -> Result<Snapshot, String> {
                 };
                 let seen = i.seen_critical.get_or_insert_with(HashSet::new);
                 seen.extend(active_critical.iter().map(|a| a.id));
+                crate::neural::flow(&["app", "atera"], "poll", format!("{} alerts", alerts.len()));
                 i.all = alerts;
                 i.fetched_at = Some(now);
                 i.error = None;
                 fresh
             }
             Err(e) => {
+                crate::neural::flow(&["app", "atera"], "error", format!("Atera: {e}"));
                 i.error = Some(e);
                 vec![]
             }

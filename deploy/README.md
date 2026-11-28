@@ -263,6 +263,16 @@ on an 8 GB card, and Whisper unloads it after 10 quiet minutes
 Browsers only allow the microphone on HTTPS pages (or localhost), which the
 public and LAN setups both are. The browser asks once for permission.
 
+## Neural Map
+
+The Neural Map page (rail icon under Agents) shows the server live: host CPU, memory, disk, network and Wi-Fi, the GPU, the loaded Ollama models, every container, the agents and connectors, and requests flowing between them. It samples every two seconds only while the page is open. Its sources, all in `docker-compose.yml` and `docker-compose.gpu.yml`:
+
+- **Host stats**: the host's `/proc` and `/etc/hostname` are mounted read-only into cc-server (`CC_HOST_PROC`, `CC_HOST_NAME_FILE`).
+- **Containers**: `docker-proxy` (tecnativa/docker-socket-proxy) gives cc-server a read-only view of Docker: container list and stats only, no POSTs. cc-server never gets the Docker socket itself.
+- **GPU**: with `docker-compose.gpu.yml` in `COMPOSE_FILE`, cc-server gets the NVIDIA driver's utility tools only (`nvidia-smi`), not CUDA.
+
+Leave any of them out and the page says that reading is missing; everything else still works.
+
 ## Settings reference (`cc-server`)
 
 | Variable | Default | Meaning |
@@ -275,4 +285,7 @@ public and LAN setups both are. The browser asks once for permission.
 | `CC_SECRET_KEY_FILE` | unset | 32-byte key (hex, base64 or raw). systemd `LoadCredential=cc-secret-key` also works. |
 | `CC_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama for the Local AI provider. Compose sets `http://ollama:11434`. |
 | `CC_WHISPER_URL` | `http://127.0.0.1:9000` | Whisper for push-to-talk. Compose sets `http://whisper:9000`. |
+| `CC_HOST_PROC` | `/proc` | The host's /proc, for the Neural Map. Compose mounts it at `/host/proc`. |
+| `CC_HOST_NAME_FILE` | `/etc/hostname` | The host's name for the Neural Map. Compose mounts it at `/host/hostname`. |
+| `CC_DOCKER_URL` | unset | Read-only Docker socket proxy for container stats. Compose sets `http://docker-proxy:2375`. |
 | `TZ` | host | Time zone for reminders and agent context. |

@@ -9,6 +9,7 @@ pub mod commands;
 pub mod cursor;
 pub mod db;
 pub mod mail;
+pub mod neural;
 pub mod ollama;
 pub mod openai;
 pub mod pocket;
@@ -124,6 +125,7 @@ pub fn start_background(core: &Arc<Core>) {
     tokio::spawn(unifi::poll_loop(core.clone()));
     tokio::spawn(cursor::poll_loop(core.clone()));
     tokio::spawn(pocket::poll_loop(core.clone()));
+    tokio::spawn(neural::run_loop(core.clone()));
 }
 
 /// Checks for due reminders every 15 seconds.
@@ -135,6 +137,7 @@ async fn reminder_loop(core: Arc<Core>) {
         });
         for r in &due {
             core.notify("Reminder", &r.title);
+            neural::flow(&["scheduler", "app", "browser"], "event", format!("Reminder: {}", r.title));
         }
         if !due.is_empty() {
             core.emit("reminders-fired", &due);
