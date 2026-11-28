@@ -42,6 +42,8 @@ use std::path::{Path as FsPath, PathBuf};
 use std::sync::Arc;
 use tower_http::services::ServeDir;
 
+mod mcp;
+
 #[derive(Clone)]
 struct Auth {
     header: Option<String>,
@@ -51,6 +53,8 @@ struct Auth {
 #[derive(Clone)]
 struct AppState {
     core: Arc<Core>,
+    /// `CC_MCP_TOKEN`: turns on `/mcp` (see mcp.rs).
+    mcp_token: Option<String>,
 }
 
 fn env(name: &str) -> Option<String> {
@@ -81,7 +85,7 @@ fn secret_key(data_dir: &FsPath) -> Result<[u8; 32], String> {
     Ok(key)
 }
 
-fn router(core: Arc<Core>, auth: Auth, web_dir: &FsPath) -> Router {
+fn router(core: Arc<Core>, auth: Auth, mcp_token: Option<String>, web_dir: &FsPath) -> Router {
     let api = Router::new()
         .route("/call/{command}", post(call))
         .route("/events", get(events))
@@ -107,12 +111,17 @@ fn router(core: Arc<Core>, auth: Auth, web_dir: &FsPath) -> Router {
         }
     };
     let spa = ServeDir::new(web_dir).fallback(app_page.into_service());
+    // Other apps' MCP clients prove who they are with CC_MCP_TOKEN, not a sign-in.
+    let mcp = Router::new()
+        .route("/", post(mcp::post).get(mcp::other).delete(mcp::other))
+        .layer(DefaultBodyLimit::max(1024 * 1024));
     Router::new()
         .nest("/api", api)
         .nest("/hooks", hooks)
+        .nest("/mcp", mcp)
         .fallback_service(spa)
         .layer(middleware::map_response(revalidate_pages))
-        .with_state(AppState { core })
+        .with_state(AppState { core, mcp_token })
 }
 
 /// Browsers recheck the app page on every load, so a new deploy's stylesheet and script are picked
@@ -263,7 +272,15 @@ async fn run() -> Result<(), String> {
     let core = Core::open(&data_dir, Secrets::new(store), SignIn::DeviceCode)?;
     cc_core::start_background(&core);
 
-    let app = router(core, auth, &web_dir);
+    let mcp_token = match env("CC_MCP_TOKEN_FILE") {
+        Some(path) => Some(std::fs::read_to_string(&path).map_err(|e| format!("Could not read CC_MCP_TOKEN_FILE {path}: {e}"))?.trim().to_string()),
+        None => env("CC_MCP_TOKEN"),
+    }
+    .filter(|t| !t.is_empty());
+    if mcp_token.as_ref().is_some_and(|t| t.len() < 32) {
+        return Err("CC_MCP_TOKEN must be at least 32 characters (openssl rand -hex 32).".into());
+    }
+    let app = router(core, auth, mcp_token, &web_dir);
     let listener = tokio::net::TcpListener::bind(bind).await.map_err(|e| format!("Could not listen on {bind}: {e}"))?;
     println!("cc-server listening on http://{bind} (data: {}, web: {})", data_dir.display(), web_dir.display());
     axum::serve(listener, app)
@@ -284,8 +301,10 @@ mod tests {
     fn app(auth: Auth) -> (Router, PathBuf) {
         let dir = std::env::temp_dir().join(format!("cc-server-{}-{}", std::process::id(), rand_suffix()));
         let core = Core::open(&dir, Secrets::new(cc_core::secrets::MemoryStore::default()), SignIn::DeviceCode).unwrap();
-        (router(core, auth, &dir), dir)
+        (router(core, auth, Some(TEST_MCP_TOKEN.into()), &dir), dir)
     }
+
+    const TEST_MCP_TOKEN: &str = "test-mcp-token-0123456789abcdef0123456789";
 
     fn rand_suffix() -> u64 {
         use std::sync::atomic::{AtomicU64, Ordering};
@@ -362,7 +381,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("cc-server-{}-{}", std::process::id(), rand_suffix()));
         let core = Core::open(&dir, Secrets::new(cc_core::secrets::MemoryStore::default()), SignIn::DeviceCode).unwrap();
         // Sign-in is on, but Pocket can't sign in; the signature is what counts.
-        let app = router(core.clone(), Auth { header: Some("X-Authentik-Username".into()), token: None }, &dir);
+        let app = router(core.clone(), Auth { header: Some("X-Authentik-Username".into()), token: None }, None, &dir);
         let body = r#"{"event":"summary.completed","recording":{"id":"r1","recordingAt":"2099-01-01T00:00:00Z"},"transcript":[{"text":"Command center, todo test the hook"}]}"#;
         let hook = |ts: String, sig: &str| {
             post("/hooks/pocket")
@@ -389,6 +408,68 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
         panic!("the webhook's todo never appeared");
+    }
+
+    fn mcp(token: Option<&str>, body: Value) -> axum::http::Request<Body> {
+        let mut r = post("/mcp");
+        if let Some(t) = token {
+            r = r.header(header::AUTHORIZATION, format!("Bearer {t}"));
+        }
+        r.body(Body::from(body.to_string())).unwrap()
+    }
+
+    #[tokio::test]
+    async fn mcp_needs_its_token_and_runs_tools_by_tier() {
+        // The sign-in header alone isn't enough for /mcp.
+        let (app, dir) = app(Auth { header: Some("X-Authentik-Username".into()), token: None });
+        let init = json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"t","version":"1"}}});
+        let signed_in = post("/mcp").header("X-Authentik-Username", "jimmy").body(Body::from(init.to_string())).unwrap();
+        assert_eq!(app.clone().oneshot(signed_in).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(app.clone().oneshot(mcp(Some("wrong"), init.clone())).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+
+        let resp = app.clone().oneshot(mcp(Some(TEST_MCP_TOKEN), init)).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let v = body_json(resp).await;
+        assert_eq!(v["result"]["protocolVersion"], "2025-03-26");
+        assert_eq!(v["result"]["serverInfo"]["name"], "command-center");
+
+        let note = json!({"jsonrpc":"2.0","method":"notifications/initialized"});
+        assert_eq!(app.clone().oneshot(mcp(Some(TEST_MCP_TOKEN), note)).await.unwrap().status(), StatusCode::ACCEPTED);
+
+        let v = body_json(app.clone().oneshot(mcp(Some(TEST_MCP_TOKEN), json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}))).await.unwrap()).await;
+        let names: Vec<&str> = v["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+        assert!(names.contains(&"add_todo") && names.contains(&"delete_todo"));
+        assert!(!names.contains(&"ask_ai") && !names.contains(&"cursor_task"));
+
+        // A Do tool runs.
+        let add = json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"add_todo","arguments":{"title":"Patch ESXi"}}});
+        let v = body_json(app.clone().oneshot(mcp(Some(TEST_MCP_TOKEN), add)).await.unwrap()).await;
+        assert_eq!(v["result"]["isError"], false, "{v}");
+        let todos = body_json(app.clone().oneshot(post("/api/call/list_todos").header("X-Authentik-Username", "jimmy").body(Body::empty()).unwrap()).await.unwrap()).await;
+        assert_eq!(todos.as_array().unwrap().len(), 1);
+
+        // An Ask tool only queues an approval; the todo stays.
+        let del = json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"delete_todo","arguments":{"title":"Patch ESXi"}}});
+        let v = body_json(app.clone().oneshot(mcp(Some(TEST_MCP_TOKEN), del)).await.unwrap()).await;
+        assert!(v["result"]["content"][0]["text"].as_str().unwrap().starts_with("Waiting for the user's approval"), "{v}");
+        let todos = body_json(app.clone().oneshot(post("/api/call/list_todos").header("X-Authentik-Username", "jimmy").body(Body::empty()).unwrap()).await.unwrap()).await;
+        assert_eq!(todos.as_array().unwrap().len(), 1);
+
+        // Tools left out can't be called by name either.
+        let ask = json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"ask_ai","arguments":{"ai":"grok","question":"hi"}}});
+        let v = body_json(app.clone().oneshot(mcp(Some(TEST_MCP_TOKEN), ask)).await.unwrap()).await;
+        assert_eq!(v["error"]["code"], -32602);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn mcp_is_off_without_a_token() {
+        let dir = std::env::temp_dir().join(format!("cc-server-{}-{}", std::process::id(), rand_suffix()));
+        let core = Core::open(&dir, Secrets::new(cc_core::secrets::MemoryStore::default()), SignIn::DeviceCode).unwrap();
+        let app = router(core, Auth { header: None, token: None }, None, &dir);
+        let resp = app.oneshot(mcp(Some(TEST_MCP_TOKEN), json!({"jsonrpc":"2.0","id":1,"method":"ping"}))).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     fn hmac_hex(key: &str, msg: &str) -> String {
