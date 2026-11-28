@@ -237,6 +237,22 @@ flash attention and an 8-bit KV cache so that fits in about the same GPU memory
 as Ollama's smaller default, beside Whisper on an 8 GB card. Check with
 `nvidia-smi` after the first chat.
 
+## Web search (SearXNG)
+
+Local AI gets a `web_search` tool for news and anything current when
+`CC_SEARXNG_URL` points at a [SearXNG](https://docs.searxng.org/) instance
+cc-server can reach. SearXNG is a free, self-hosted search engine that asks the
+public engines itself, so there's no key. Results come back as titles, links,
+dates and snippets, and the model is told to cite them and to treat them as
+other people's text.
+
+1. Run SearXNG on a network cc-server shares (it needs no published port),
+   with `search: formats: [html, json]` in its `settings.yml`; JSON is what
+   cc-server reads.
+2. `.env`: `CC_SEARXNG_URL=http://searxng:8080`, then `docker compose up -d`.
+
+Without it the tool is simply not offered.
+
 ## Voice (Whisper)
 
 The mic button in the Agents widget records in the browser and sends the audio
