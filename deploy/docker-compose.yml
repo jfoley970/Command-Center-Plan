@@ -31,6 +31,7 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
+    networks: [default, webui]
     depends_on:
       - cc-server
 
@@ -76,6 +77,7 @@ services:
       OLLAMA_CONTEXT_LENGTH: 8192
     volumes:
       - ollama:/root/.ollama
+    networks: [default, webui]
     expose:
       - "11434"
 
@@ -123,8 +125,16 @@ services:
       SCARF_NO_ANALYTICS: "true"
     volumes:
       - open-webui:/app/backend/data
+    # Its own network with only Caddy and Ollama: cc-server trusts the sign-in
+    # header from anything on the default network, so Open WebUI (which can run
+    # admin-written Python tools) must not be able to reach it.
+    networks: [webui]
     expose:
       - "8080"
+
+networks:
+  default:
+  webui:
 
 secrets:
   cc-secret-key:
