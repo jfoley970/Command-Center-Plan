@@ -42,6 +42,8 @@ services:
       CC_OLLAMA_URL: http://ollama:11434
       # Push-to-talk. Harmless when Whisper isn't running: the Voice card says so.
       CC_WHISPER_URL: http://whisper:9000
+      # Live web search for Local AI (README, "Web search"). Off while empty.
+      CC_SEARXNG_URL: ${CC_SEARXNG_URL:-}
       # Neural Map: the host's /proc (read-only) so CPU, memory, network and Wi-Fi
       # are the host's, its hostname, and container stats through the read-only
       # Docker proxy below. Each is optional; the page says what's missing.
