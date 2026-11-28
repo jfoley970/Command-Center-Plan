@@ -1,0 +1,157 @@
+/* Neural Map: a Halo 2 ship's bridge. Gunmetal bezels with rivets and stenciled
+   plates hold dark scanline screens; the system map floats as a tilted hologram. */
+.nm {
+  --metal-1: #1c2733; --metal-2: #0c141c; --metal-edge: #2b3a48;
+  --plate: #8da3b5; --scr-text: #7fb3d0; --amber: #ffa53a; --green-hud: #5fe0a4;
+  display: grid;
+  grid-template-columns: 250px 1fr 1fr 280px;
+  grid-template-rows: auto minmax(0, 1.3fr) minmax(0, 1fr) 230px;
+  grid-template-areas:
+    "top top top top"
+    "eng table table ai"
+    "eng table table comms"
+    "log log trace trace";
+  gap: 10px;
+  padding: 32px 14px 12px;
+  height: 100vh;
+  min-height: 760px;
+  font-family: var(--font-data);
+  color: var(--scr-text);
+}
+.nm-bezel.nm-top { grid-area: top; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 26px; }
+.nm-eng { grid-area: eng; }
+.nm-table { grid-area: table; }
+.nm-ai { grid-area: ai; }
+.nm-comms { grid-area: comms; }
+.nm-log { grid-area: log; }
+.nm-trace { grid-area: trace; }
+.nm-error { grid-column: 1 / -1; margin: 0; }
+
+/* ----- Bezels, rivets, screens ----- */
+.nm-bezel {
+  position: relative; display: flex; flex-direction: column; min-height: 0;
+  background: linear-gradient(160deg, var(--metal-1), var(--metal-2) 55%, #121c26);
+  border: 1px solid var(--metal-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -2px 6px rgba(0, 0, 0, 0.6), 0 6px 18px rgba(0, 0, 0, 0.6);
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+  padding: 8px 12px 12px;
+}
+.nm-rivet { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #6d7d8c, #1e2833); box-shadow: 0 1px 1px #000; }
+.nm-rivet.tl { left: 20px; top: 5px; } .nm-rivet.tr { right: 20px; top: 5px; }
+.nm-rivet.bl { left: 20px; bottom: 5px; } .nm-rivet.br { right: 20px; bottom: 5px; }
+.nm-sth { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px 14px; font: 400 14px "Saira Stencil One", var(--font-display); letter-spacing: 0.2em; color: #9fb6c8; }
+.nm-sth i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.nm-screen {
+  position: relative; flex: 1; min-height: 0; overflow: auto; padding: 10px 14px;
+  background: radial-gradient(ellipse at 50% 40%, rgba(18, 58, 88, 0.92), rgba(4, 14, 22, 0.97) 75%);
+  border: 1px solid #05090d; box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.85), inset 0 0 2px rgba(98, 200, 255, 0.5);
+  font-size: 12px;
+}
+.nm-screen::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.2) 0 1px, transparent 1px 3px);
+}
+.nm-screen::-webkit-scrollbar { width: 6px; }
+
+/* ----- Condition bar ----- */
+.nm-title { font: 400 22px "Saira Stencil One", var(--font-display); letter-spacing: 0.22em; color: #bfe7ff; text-shadow: 0 0 10px rgba(98, 200, 255, 0.6); }
+.nm-title small { font-size: 13px; color: #6d8aa0; }
+.nm-sub { font-size: 11px; letter-spacing: 0.14em; color: #6d8aa0; }
+.nm-condition { padding: 3px; background: repeating-linear-gradient(-45deg, #d9a12a 0 8px, #141414 8px 16px); min-width: 380px; }
+.nm-condition > div { padding: 6px 18px; text-align: center; background: #0c1a12; font-size: 11px; color: #ffcf8a; }
+.nm-condition b { font: 400 16px "Saira Stencil One", var(--font-display); letter-spacing: 0.3em; color: #a8ffd6; text-shadow: 0 0 10px #5fe0a4; }
+.nm-condition.c-amber > div { background: #1d1405; }
+.nm-condition.c-amber b { color: #ffd99a; text-shadow: 0 0 10px var(--amber); }
+.nm-condition.c-red { background: repeating-linear-gradient(-45deg, #ff5a4f 0 8px, #141414 8px 16px); }
+.nm-condition.c-red > div { background: #200a08; }
+.nm-condition.c-red b { color: #ffb3ad; text-shadow: 0 0 10px #ff5a4f; }
+.nm-condition.c-standby b { color: #9fb6c8; text-shadow: none; }
+.nm-clock { text-align: right; }
+.nm-clock b { display: block; font: 400 24px var(--font-data); color: #ffcf8a; text-shadow: 0 0 10px rgba(255, 165, 58, 0.7); }
+.nm-clock span { font: 600 9px var(--font-display); letter-spacing: 0.25em; color: #6d8aa0; }
+
+/* ----- Readouts ----- */
+.nm-cap { font: 600 9.5px var(--font-display); letter-spacing: 0.2em; color: #62c8ff; margin-bottom: 2px; }
+.nm-row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; white-space: nowrap; }
+.nm-row > span { overflow: hidden; text-overflow: ellipsis; }
+.nm-row b { font-weight: 400; color: #fff; }
+.nm-gap { margin-top: 8px; }
+.nm-gauge { margin-top: 6px; }
+.nm-seg { display: flex; gap: 2px; margin-top: 2px; }
+.nm-seg i { flex: 1; height: 8px; background: rgba(98, 200, 255, 0.12); }
+.nm-seg i.f { background: var(--c); box-shadow: 0 0 4px var(--c); }
+.nm-led { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; box-shadow: 0 0 6px currentColor; }
+.nm-ctrs .nm-row { padding: 2px 0; font-size: 11.5px; }
+.nm-muted { color: #5d7f97; }
+.nm-small { font-size: 11.5px; line-height: 1.5; }
+.nm-quote { font: 13px "Titillium Web", sans-serif; color: #e8f6ff; line-height: 1.35; margin-bottom: 4px; }
+.nm-spark { width: 100%; height: 36px; display: block; margin: 4px 0; }
+.nm-approval { margin-top: 8px; padding-left: 8px; border-left: 2px solid var(--amber); }
+.nm-btns { display: flex; gap: 6px; margin-top: 6px; }
+.nm-btns button { flex: 1; border-radius: 0; font: 700 11px var(--font-display); letter-spacing: 0.2em; padding: 0; }
+.nm-clear { background: repeating-linear-gradient(-45deg, #d9a12a 0 7px, #141414 7px 14px); border: 0; padding: 2px !important; }
+.nm-clear span { display: block; background: #2a1a06; color: #ffcf8a; padding: 6px 0; }
+.nm-clear:hover:not(:disabled) span { background: #43290a; }
+.nm-abort { background: linear-gradient(#1c2733, #10181f); border: 1px solid #33434f; color: var(--plate); padding: 6px 0 !important; }
+
+/* ----- Ship's log and trace ----- */
+.nm-ev { display: grid; grid-template-columns: 68px minmax(120px, 34%) 1fr; gap: 10px; padding: 2.5px 0; white-space: nowrap; }
+.nm-ev > * { overflow: hidden; text-overflow: ellipsis; }
+.nm-ev .t { color: #2f6a8f; }
+.nm-ev b { font-weight: 400; }
+.nm-wf { display: grid; grid-template-columns: 150px 1fr; align-items: center; height: 20px; font-size: 11px; }
+.nm-wf .nm-bar { position: relative; height: 8px; background: rgba(98, 200, 255, 0.06); }
+.nm-wf .nm-bar i { position: absolute; top: 0; bottom: 0; }
+.nm-axis { display: flex; justify-content: space-between; margin: 4px 0 0 150px; font-size: 10px; color: #2f6a8f; }
+
+/* ----- Holo-table ----- */
+.nm-table {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 0;
+  background: radial-gradient(ellipse at 50% 100%, rgba(98, 200, 255, 0.16), transparent 60%);
+  perspective: 1500px;
+}
+.nm-holo { flex: 1; display: flex; align-items: center; justify-content: center; transform: rotateX(16deg); transform-origin: 50% 100%; min-height: 0; }
+.nm-svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 18px rgba(98, 200, 255, 0.25)); }
+.nm-colhead { font: 400 13px "Saira Stencil One", var(--font-display); letter-spacing: 0.25em; fill: #2f6a8f; }
+.nm-node rect:first-child { fill: rgba(20, 80, 120, 0.3); stroke: var(--c); stroke-opacity: 0.75; }
+.nm-node .nm-node-bar { fill: var(--c); }
+.nm-node.lit rect:first-child { fill: rgba(255, 165, 58, 0.2); stroke-opacity: 1; filter: url(#nm-glow); }
+.nm-node.dim { opacity: 0.45; }
+.nm-node-t { font: 700 12px var(--font-display); letter-spacing: 0.12em; fill: #eaf8ff; }
+.nm-node-s { font: 10px var(--font-data); fill: var(--c); }
+.nm-node-m { font: 11px var(--font-data); fill: #9fd2ee; }
+.nm-projector {
+  position: relative; height: 44px; margin: 6px 12% 0; display: grid; place-items: center;
+  background: linear-gradient(var(--metal-1), #0b1218);
+  clip-path: polygon(6% 0, 94% 0, 100% 100%, 0 100%);
+  border-top: 2px solid #62c8ff; box-shadow: 0 -4px 20px rgba(98, 200, 255, 0.6);
+}
+.nm-projector::before { content: ""; position: absolute; left: 10%; right: 10%; top: -40px; height: 40px; background: radial-gradient(ellipse at 50% 100%, rgba(98, 200, 255, 0.45), transparent 70%); pointer-events: none; }
+.nm-plate {
+  font: 400 13px "Saira Stencil One", var(--font-display); letter-spacing: 0.16em; color: var(--plate);
+  background: linear-gradient(#26323e, #161f28); border: 1px solid #33434f; padding: 2px 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* ----- Narrow screens: stack the stations, flatten the hologram ----- */
+@media (max-width: 1100px) {
+  .nm {
+    height: auto;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto;
+    grid-template-areas: "top top" "table table" "eng ai" "eng comms" "log log" "trace trace";
+  }
+  .nm-condition { min-width: 0; }
+  .nm-log, .nm-trace { min-height: 260px; }
+  .nm-table { min-height: 460px; }
+  .nm-eng, .nm-ai, .nm-comms { max-height: 520px; }
+}
+@media (max-width: 700px) {
+  .nm { grid-template-columns: 1fr; grid-template-areas: "top" "table" "ai" "eng" "comms" "log" "trace"; padding: 34px 8px 8px; }
+  .nm-top { flex-wrap: wrap; }
+  .nm-title { font-size: 17px; }
+  .nm-condition b { font-size: 13px; }
+  .nm-holo { transform: none; }
+  .nm-table { min-height: 0; }
+  .nm-eng, .nm-ai, .nm-comms { min-height: 300px; }
+}

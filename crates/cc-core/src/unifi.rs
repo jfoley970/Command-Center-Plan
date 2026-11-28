@@ -620,6 +620,7 @@ pub async fn refresh(core: &Core) -> Result<Snapshot, String> {
                 let visible: Vec<&Site> = sites.iter().filter(|s| !hidden.contains(s.id.as_str())).collect();
                 let fresh = new_problems(&i.seen, &visible);
                 i.seen = Some(visible.iter().map(|s| (s.id.clone(), problem_keys(s))).collect());
+                crate::neural::flow(&["app", "unifi"], "poll", format!("{} sites", sites.len()));
                 i.all = sites;
                 i.fetched_at = Some(Utc::now().to_rfc3339());
                 i.error = None;
@@ -627,6 +628,7 @@ pub async fn refresh(core: &Core) -> Result<Snapshot, String> {
             }
             Err(e) => {
                 eprintln!("unifi: {e}");
+                crate::neural::flow(&["app", "unifi"], "error", format!("UniFi: {e}"));
                 i.error = Some(e);
                 vec![]
             }

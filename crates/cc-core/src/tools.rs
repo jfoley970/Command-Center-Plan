@@ -646,7 +646,10 @@ pub async fn run(core: &Arc<Core>, ctx: Ctx, name: &str, a: &Value) -> (String, 
     let Some(tool) = find(name) else {
         return (format!("Error: there is no tool named {name}."), used(format!("Tried unknown tool {name}"), false, false));
     };
+    let from = ctx.agent_id.map(crate::neural::agent_node).unwrap_or_else(|| "app".into());
+    let to = crate::neural::tool_node(name);
     if tool.tier == Tier::Ask {
+        crate::neural::flow(&[&from, to], "approval", format!("Asks first: {name}"));
         return match ask(core, ctx, tool, a).await {
             // Grok runs without a tap (James, 2026-11-02); its answer is added once this reply is in.
             Ok((summary, true)) => (
@@ -660,6 +663,7 @@ pub async fn run(core: &Arc<Core>, ctx: Ctx, name: &str, a: &Value) -> (String, 
             Err(e) => (format!("Error: {e}"), used(format!("{} failed: {}", tool.name, one_line(&e, 80)), false, false)),
         };
     }
+    crate::neural::flow(&[&from, to], "tool", name.to_string());
     match exec(core, tool, a).await {
         Ok((text, label)) => (clip(&text, RESULT_MAX_CHARS), used(label, true, false)),
         Err(e) => (format!("Error: {e}"), used(format!("{} failed: {}", tool.name, one_line(&e, 80)), false, false)),

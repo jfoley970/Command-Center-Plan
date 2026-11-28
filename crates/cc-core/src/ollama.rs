@@ -83,6 +83,7 @@ fn strip_thinking(text: &str) -> String {
 }
 
 fn parse_chat(v: &Value) -> Completion {
+    crate::neural::record_llm(v);
     Completion {
         text: strip_thinking(v["message"]["content"].as_str().unwrap_or_default()),
         stop_reason: if v["done_reason"] == "length" { "max_tokens".into() } else { "end_turn".into() },

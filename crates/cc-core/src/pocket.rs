@@ -1108,6 +1108,8 @@ pub async fn run(core: &Arc<Core>, id: i64, edit: Option<Edit>) -> Result<Comman
     if c.status == "done" {
         return Err("That command already ran.".into());
     }
+    let from = if c.recording_id.starts_with("voice-") { "mic" } else { "pocket" };
+    crate::neural::flow(&[from, "app"], "request", describe(&c.kind, &c.title, &c.target_name));
     if let Some(e) = edit {
         if let Some(k) = e.kind.filter(|k| ["todo", "reminder", "project", "agent"].contains(&k.as_str())) {
             c.kind = k;

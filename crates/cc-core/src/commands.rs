@@ -520,6 +520,7 @@ pub(crate) async fn call_data(core: &Arc<Core>, command: &str, a: Value) -> CmdR
 
         // ---------- Push-to-talk ----------
         "voice_status" => ok(crate::whisper::status().await),
+        "neural_snapshot" => crate::neural::snapshot(core).await,
 
         // ---------- Pocket recorder ----------
         "pocket_status" => ok(core.pocket.snapshot(core)?),
@@ -770,6 +771,15 @@ pub(crate) async fn run_agent(core: &Arc<Core>, agent_id: i64, input: String, so
         (run_id, context, history, system)
     };
     core.changed("runs-changed");
+    let agent_node = crate::neural::agent_node(agent_id);
+    let mut path = vec![crate::neural::source_node(source).to_string(), "app".to_string(), agent_node.clone()];
+    if provider.local {
+        path.push(crate::neural::model_node(&agent.model));
+    }
+    let path_refs: Vec<&str> = path.iter().map(String::as_str).collect();
+    let said = input.trim();
+    let label = if said.to_lowercase().starts_with(&agent.name.trim().to_lowercase()) { said.to_string() } else { format!("{}: {said}", agent.name.trim()) };
+    crate::neural::flow(&path_refs, "request", label);
 
     let user = match (context.is_empty(), input.trim().is_empty()) {
         (true, _) => input.trim().to_string(),
@@ -834,6 +844,16 @@ pub(crate) async fn run_agent(core: &Arc<Core>, agent_id: i64, input: String, so
         db::list_runs(&conn, Some(agent_id), 1).map_err(err)?.remove(0)
     };
     core.changed("runs-changed");
+    {
+        let mut back: Vec<&str> = path_refs.iter().skip(1).copied().collect();
+        back.reverse();
+        let kind = if run.status == "done" { "reply" } else { "error" };
+        let label = match kind {
+            "reply" => format!("{} answered · {} tokens", agent.name.trim(), run.output_tokens),
+            _ => format!("{} {}", agent.name.trim(), run.status),
+        };
+        crate::neural::flow(&back, kind, label);
+    }
     // Actions Local AI may take without a tap (asking Grok) run now its reply is in.
     let run = if provider.id == "local" { run_auto_approved(core, run).await? } else { run };
     if learns(&agent) && run.status == "done" && !input.trim().is_empty() && !unreliable {
@@ -893,6 +913,7 @@ pub(crate) async fn approve_tool(core: &Arc<Core>, id: i64) -> CmdResult<db::Too
     }
     let ap = db::decide_tool_approval(&core.db.0.lock().unwrap(), id, "approved").map_err(err)?.ok_or("That request was already approved or rejected.")?;
     core.changed("approvals-changed");
+    crate::neural::flow(&["browser", "app", crate::neural::tool_node(&ap.tool)], "tool", format!("Approved: {}", ap.summary));
     let a: Value = serde_json::from_str(&ap.args).map_err(|e| format!("The stored request is not valid JSON: {e}"))?;
     let clip = |t: &str| if t.chars().count() <= 600 { t.to_string() } else { format!("{}…", t.chars().take(600).collect::<String>()) };
     let result: CmdResult<String> = match ap.tool.as_str() {

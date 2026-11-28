@@ -42,14 +42,36 @@ services:
       CC_OLLAMA_URL: http://ollama:11434
       # Push-to-talk. Harmless when Whisper isn't running: the Voice card says so.
       CC_WHISPER_URL: http://whisper:9000
+      # Neural Map: the host's /proc (read-only) so CPU, memory, network and Wi-Fi
+      # are the host's, its hostname, and container stats through the read-only
+      # Docker proxy below. Each is optional; the page says what's missing.
+      CC_HOST_PROC: /host/proc
+      CC_HOST_NAME_FILE: /host/hostname
+      CC_DOCKER_URL: http://docker-proxy:2375
       TZ: ${TZ}
     secrets:
       - cc-secret-key
     volumes:
       - cc-data:/data
+      - /proc:/host/proc:ro
+      - /etc/hostname:/host/hostname:ro
     # Not published: only Caddy reaches it on the compose network.
     expose:
       - "8484"
+
+  # Read-only view of Docker for the Neural Map's container stats. cc-server never
+  # gets the Docker socket itself: this proxy answers only container list and
+  # stats GETs (CONTAINERS=1, POST=0), and only on the compose network.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:v0.4.2
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    expose:
+      - "2375"
 
   # Local models for the Local AI provider. Turn on with COMPOSE_PROFILES=llm in
   # .env; add docker-compose.gpu.yml to COMPOSE_FILE once the NVIDIA driver and

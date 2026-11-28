@@ -1,4 +1,5 @@
-# Gives Ollama and Whisper the NVIDIA GPU. Needs the NVIDIA driver and the NVIDIA container
+# Gives Ollama and Whisper the NVIDIA GPU, and cc-server read-only GPU readings
+# (nvidia-smi only, for the Neural Map; it never runs models). Needs the NVIDIA driver and the NVIDIA container
 # toolkit on the host (deploy/README.md, "Local AI"). Turn on in .env:
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml
 services:
@@ -11,6 +12,17 @@ services:
               count: all
               capabilities: [gpu]
   whisper:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+  cc-server:
+    environment:
+      # Only the driver's utility tools (nvidia-smi), not CUDA.
+      NVIDIA_DRIVER_CAPABILITIES: utility
     deploy:
       resources:
         reservations:
