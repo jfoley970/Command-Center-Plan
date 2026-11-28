@@ -25,9 +25,11 @@ services:
       AUTH_OUTPOST: ${AUTH_OUTPOST:?set AUTH_OUTPOST in .env}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
       ADMIN_RANGES: ${ADMIN_RANGES:?set ADMIN_RANGES in .env}
-      # Open WebUI's name (profile "webui"). Unset, its site block answers only
-      # on ai.localhost, so nothing is requested from Let's Encrypt.
+      # Open WebUI's name (profile "webui"), LAN only. Unset, it answers only on
+      # ai.localhost. Its certificate comes from Caddy's own CA, not Let's Encrypt.
       CC_AI_HOST: ${CC_AI_HOST:-ai.localhost}
+      # Who may open it. Default: private addresses (LAN and VPN).
+      AI_ALLOW_RANGES: ${AI_ALLOW_RANGES:-private_ranges}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

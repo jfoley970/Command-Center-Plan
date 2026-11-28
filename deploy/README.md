@@ -245,16 +245,25 @@ your phone (it installs as an app). It sits behind the same Authentik sign-in
 as Command Center, on its own name, and keeps its own chat history in the
 `open-webui` volume. It never sees Command Center's data.
 
-1. DNS: an A record for the new name (for example `ai.example.com`) to the
-   same public address as the app, and the same name in local DNS to the
-   server's LAN address.
+It is LAN only: there's no public DNS record, Caddy answers only private
+(LAN and VPN) addresses on that name, and its certificate comes from Caddy's
+own CA instead of Let's Encrypt.
+
+1. Local DNS only (for example a UniFi DNS record): `ai.example.com` to the
+   server's LAN address. No public record.
 2. Authentik (admin): add a **Proxy provider** in *Forward auth (single
    application)* mode with external host `https://ai.example.com`, an
    application for it, and add it to the outpost Caddy already uses.
 3. `.env`: `CC_AI_HOST=ai.example.com` and add `webui` to
-   `COMPOSE_PROFILES` (`llm,webui`).
-4. `docker compose up -d`. Caddy gets the certificate, Open WebUI starts
-   (the image is a few GB), and the first person to sign in becomes its admin.
+   `COMPOSE_PROFILES` (`llm,webui`). Optionally narrow `AI_ALLOW_RANGES` to
+   your home VLANs and VPN subnet.
+4. `docker compose up -d`. Open WebUI starts (the image is a few GB), and the
+   first person to sign in becomes its admin.
+5. Trust Caddy's local CA on each device you use, or browsers warn and the
+   phone app won't install: copy the root out with
+   `docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt`
+   and install it (Keychain on Mac, "Trusted Root Certification Authorities"
+   on Windows, a profile on iPhone).
 
 Open WebUI signs you in from the `X-Authentik-Email` header Caddy passes on,
 so there's no second password. Cloud model keys are off
